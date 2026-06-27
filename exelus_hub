@@ -1,1344 +1,459 @@
-[27.06.2026 17:44] … .: -- ============================================================
---  EXELUS HUB v6.0 ULTIMATE — ПОЛНАЯ АВТОМАТИЗАЦИЯ
---  Все функции + вкладки + выбор предметов
+[27.06.2026 18:03] … .: -- ============================================================
+--  УЛУЧШЕННОЕ ЯДРО
 -- ============================================================
 
-local Exelus = {}
-Exelus.Version = "6.0 ULTIMATE"
-Exelus.Name = "EXELUS HUB"
-
-local Players = game:GetService("Players")
-local LocalPlayer = Players.LocalPlayer
-local Workspace = game:GetService("Workspace")
-local RunService = game:GetService("RunService")
-local VirtualUser = game:GetService("VirtualUser")
-local TeleportService = game:GetService("TeleportService")
-local TweenService = game:GetService("TweenService")
-
-function Exelus:GetCharacter()
-    return LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
-end
-
-function Exelus:GetHumanoid()
-    local char = self:GetCharacter()
-    return char:WaitForChild("Humanoid")
-end
-
-function Exelus:GetRoot()
-    local char = self:GetCharacter()
-    return char:WaitForChild("HumanoidRootPart")
-end
-
-function Exelus:Notify(title, text, duration)
-    duration = duration or 3
-    local ScreenGui = LocalPlayer.PlayerGui:FindFirstChild("ExelusHub")
-    if not ScreenGui then return end
-    local Notification = Instance.new("Frame")
-    Notification.Size = UDim2.new(0, 350, 0, 60)
-    Notification.Position = UDim2.new(0.5, -175, 0, -70)
-    Notification.BackgroundColor3 = Color3.fromRGB(20, 20, 35)
-    Notification.BackgroundTransparency = 0.9
-    Notification.BorderSizePixel = 0
-    Notification.ClipsDescendants = true
-    Notification.Parent = ScreenGui
-    local Title = Instance.new("TextLabel")
-    Title.Size = UDim2.new(1, 0, 0, 25)
-    Title.Text = title
-    Title.TextColor3 = Color3.fromRGB(255, 200, 50)
-    Title.BackgroundTransparency = 1
-    Title.Font = Enum.Font.GothamBold
-    Title.TextSize = 16
-    Title.Parent = Notification
-    local Text = Instance.new("TextLabel")
-    Text.Size = UDim2.new(1, 0, 0, 30)
-    Text.Position = UDim2.new(0, 0, 0, 25)
-    Text.Text = text
-    Text.TextColor3 = Color3.fromRGB(200, 200, 200)
-    Text.BackgroundTransparency = 1
-    Text.Font = Enum.Font.Gotham
-    Text.TextSize = 13
-    Text.TextWrapped = true
-    Text.Parent = Notification
-    Notification:TweenPosition(UDim2.new(0.5, -175, 0, 10), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.3, true)
-    task.wait(duration)
-    Notification:TweenPosition(UDim2.new(0.5, -175, 0, -70), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.3, true)
-    task.wait(0.3)
-    Notification:Destroy()
-end
-
--- ============================================================
---  ЯДРО СИСТЕМЫ ВЫБОРА ПРЕДМЕТОВ
--- ============================================================
-local ItemSelector = {
-    SelectedItems = {},
-    AllItems = {}
-}
-
-function ItemSelector:CreateSelector(parent, category, items, callback)
-    local frame = Instance.new("Frame")
-    frame.Size = UDim2.new(0.9, 0, 0, 200)
-    frame.Position = UDim2.new(0.05, 0, 0, 0)
-    frame.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
-    frame.BorderSizePixel = 0
-    frame.ClipsDescendants = true
-    frame.Parent = parent
-    
-    local scroll = Instance.new("ScrollingFrame")
-    scroll.Size = UDim2.new(1, 0, 1, 0)
-    scroll.BackgroundTransparency = 1
-    scroll.BorderSizePixel = 0
-    scroll.ScrollBarThickness = 4
-    scroll.ScrollBarColor = Color3.fromRGB(50, 50, 70)
-    scroll.CanvasSize = UDim2.new(0, 0, 0, #items * 30 + 10)
-    scroll.Parent = frame
-    
-    local selected = {}
-    local toggles = {}
-    
-    for i, item in ipairs(items) do
-        local row = Instance.new("Frame")
-        row.Size = UDim2.new(1, 0, 0, 28)
-        row.Position = UDim2.new(0, 0, 0, (i-1) * 30)
-        row.BackgroundColor3 = (i % 2 == 0) and Color3.fromRGB(20, 20, 35) or Color3.fromRGB(25, 25, 45)
-        row.BorderSizePixel = 0
-        row.Parent = scroll
-        
-        local label = Instance.new("TextLabel")
-        label.Size = UDim2.new(0.7, 0, 1, 0)
-        label.Position = UDim2.new(0, 10, 0, 0)
-        label.Text = item
-        label.TextColor3 = Color3.fromRGB(220, 220, 220)
-        label.BackgroundTransparency = 1
-[27.06.2026 17:44] … .: label.Font = Enum.Font.Gotham
-        label.TextSize = 13
-        label.TextXAlignment = Enum.TextXAlignment.Left
-        label.Parent = row
-        
-        local toggle = Instance.new("TextButton")
-        toggle.Size = UDim2.new(0, 35, 0, 22)
-        toggle.Position = UDim2.new(0.85, 0, 0.1, 0)
-        toggle.Text = "OFF"
-        toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-        toggle.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
-        toggle.Font = Enum.Font.GothamBold
-        toggle.TextSize = 10
-        toggle.BorderSizePixel = 0
-        toggle.Parent = row
-        
-        local state = false
-        toggles[item] = toggle
-        
-        toggle.MouseButton1Click:Connect(function()
-            state = not state
-            toggle.Text = state and "ON" or "OFF"
-            toggle.BackgroundColor3 = state and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(50, 50, 70)
-            if state then
-                table.insert(selected, item)
-            else
-                for j, v in ipairs(selected) do
-                    if v == item then table.remove(selected, j) break end
-                end
-            end
-            if callback then callback(selected) end
-        end)
-    end
-    
-    return {
-        GetSelected = function() return selected end,
-        SelectAll = function()
-            for item, btn in pairs(toggles) do
-                if btn.Text == "OFF" then
-                    btn.MouseButton1Click()
-                end
-            end
-        end,
-        DeselectAll = function()
-            for item, btn in pairs(toggles) do
-                if btn.Text == "ON" then
-                    btn.MouseButton1Click()
-                end
-            end
-        end
-    }
-end
-
--- ============================================================
---  1. AUTO FARM LEVEL
--- ============================================================
-local AutoFarmLevel = { Enabled = false, Mode = "Normal" }
-
-function AutoFarmLevel:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.1)
-            local root = Exelus:GetRoot()
-            if not root then break end
-            local npc = self:FindNPC()
-            if npc then
-                local pos = npc.Position
-                if (pos - root.Position).Magnitude > 15 then
-                    root.CFrame = CFrame.new(pos + Vector3.new(0, 5, 0))
-                else
-                    VirtualUser:CaptureController()
-                    VirtualUser:ClickButton1(Vector2.new(0, 0))
-                    if self.Mode == "Extreme" then
-                        for i = 1, 5 do VirtualUser:ClickButton1(Vector2.new(0, 0)) task.wait(0.01) end
-                    end
-                end
-            end
-        end
-    end)
-end
-
-function AutoFarmLevel:Stop() self.Enabled = false end
-
-function AutoFarmLevel:FindNPC()
-    local root = Exelus:GetRoot()
-    if not root then return nil end
-    local nearest, minDist = nil, math.huge
-    for _, obj in ipairs(Workspace:GetDescendants()) do
-        if obj:IsA("Model") and obj:FindFirstChild("HumanoidRootPart") then
-            local name = obj.Name:lower()
-            if name:match("npc") or name:match("bandit") or name:match("gorilla") or 
-               name:match("dragon") or name:match("admiral") or name:match("king") or
-               name:match("pirate") or name:match("marine") or name:match("snow") then
-                local pos = obj.HumanoidRootPart.Position
-                local dist = (pos - root.Position).Magnitude
-                if dist < minDist and dist < 2000 then
-                    minDist = dist; nearest = obj.HumanoidRootPart
-                end
-            end
-        end
-    end
-    return nearest
-end
-
--- ============================================================
---  2. AUTO FARM BOSS + ВЫБОР БОССОВ
--- ============================================================
-local AutoFarmBoss = { Enabled = false, SelectedBosses = {} }
-
-function AutoFarmBoss:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.
-[27.06.2026 17:44] … .: 3)
-            local root = Exelus:GetRoot()
-            if not root then break end
-            for _, boss in ipairs(self.SelectedBosses) do
-                for _, obj in ipairs(Workspace:GetDescendants()) do
-                    if obj:IsA("Model") and obj.Name:match(boss) and obj:FindFirstChild("HumanoidRootPart") then
-                        local pos = obj.HumanoidRootPart.Position
-                        if (pos - root.Position).Magnitude < 1500 then
-                            if (pos - root.Position).Magnitude > 15 then
-                                root.CFrame = CFrame.new(pos + Vector3.new(0, 5, 0))
-                            else
-                                VirtualUser:ClickButton1(Vector2.new(0, 0))
-                                task.wait(0.1)
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end)
-end
-
-function AutoFarmBoss:Stop() self.Enabled = false end
-
--- ============================================================
---  3. AUTO FARM CHEST
--- ============================================================
-local AutoFarmChest = { Enabled = false }
-
-function AutoFarmChest:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.5)
-            local root = Exelus:GetRoot()
-            if not root then break end
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Model") and (obj.Name:match("Chest") or obj.Name:match("Barrel") or obj.Name:match("Crate")) and obj:FindFirstChild("HumanoidRootPart") then
-                    local pos = obj.HumanoidRootPart.Position
-                    if (pos - root.Position).Magnitude < 500 then
-                        root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
-                        task.wait(0.3)
-                        VirtualUser:ClickButton1(Vector2.new(0, 0))
-                    end
-                end
-            end
-        end
-    end)
-end
-
-function AutoFarmChest:Stop() self.Enabled = false end
-
--- ============================================================
---  4. AUTO RAID
--- ============================================================
-local AutoRaid = { Enabled = false, Mode = "Normal" }
-
-function AutoRaid:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.5)
-            local root = Exelus:GetRoot()
-            if not root then break end
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Model") and (obj.Name:match("Raid") or obj.Name:match("Dungeon") or obj.Name:match("Castle")) and obj:FindFirstChild("HumanoidRootPart") then
-                    root.CFrame = obj.HumanoidRootPart.Position + Vector3.new(0, 5, 0)
-                    for _, mob in ipairs(Workspace:GetDescendants()) do
-                        if mob:IsA("Model") and mob:FindFirstChild("HumanoidRootPart") and (mob.Name:match("Enemy") or mob.Name:match("Monster")) then
-                            if (mob.HumanoidRootPart.Position - root.Position).Magnitude < 100 then
-                                root.CFrame = mob.HumanoidRootPart.Position + Vector3.new(0, 3, 0)
-                                VirtualUser:ClickButton1(Vector2.new(0, 0))
-                            end
-                        end
-                    end
-                end
-            end
-        end
-    end)
-end
-
-function AutoRaid:Stop() self.Enabled = false end
-
--- ============================================================
---  5. AUTO STORE FRUITS
--- ============================================================
-local AutoStoreFruits = { Enabled = false }
-
-function AutoStoreFruits:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(1)
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Model") and obj:FindFirstChild("Handle") then
-                    local name = obj.Name:lower()
-[27.06.2026 17:44] … .: if name:match("flame") or name:match("ice") or name:match("magma") or 
-                       name:match("dragon") or name:match("dough") or name:match("venom") or
-                       name:match("light") or name:match("shadow") or name:match("gravity") or
-                       name:match("string") or name:match("dark") or name:match("spirit") then
-                        local root = Exelus:GetRoot()
-                        if root then
-                            root.CFrame = obj.Handle.Position + Vector3.new(0, 3, 0)
-                            task.wait(0.3)
-                            VirtualUser:ClickButton1(Vector2.new(0, 0))
-                            Exelus:Notify("Fruit", "Stored " .. obj.Name, 1)
-                        end
-                    end
-                end
-            end
-        end
-    end)
-end
-
-function AutoStoreFruits:Stop() self.Enabled = false end
-
--- ============================================================
---  6. TELEPORT TO FRUITS
--- ============================================================
-local TeleportToFruits = { Enabled = false }
-
-function TeleportToFruits:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.3)
-            local root = Exelus:GetRoot()
-            if not root then break end
-            local nearest = nil
-            local minDist = math.huge
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Model") and obj:FindFirstChild("Handle") then
-                    local name = obj.Name:lower()
-                    if name:match("flame") or name:match("ice") or name:match("magma") or 
-                       name:match("dragon") or name:match("dough") or name:match("venom") then
-                        local pos = obj.Handle.Position
-                        local dist = (pos - root.Position).Magnitude
-                        if dist < minDist and dist < 2000 then
-                            minDist = dist
-                            nearest = obj.Handle
-                        end
-                    end
-                end
-            end
-            if nearest then
-                root.CFrame = nearest.Position + Vector3.new(0, 3, 0)
-                task.wait(0.5)
-                VirtualUser:ClickButton1(Vector2.new(0, 0))
-            end
-        end
-    end)
-end
-
-function TeleportToFruits:Stop() self.Enabled = false end
-
--- ============================================================
---  7. AUTO RANDOM FRUIT
--- ============================================================
-local AutoRandomFruit = { Enabled = false }
-
-function AutoRandomFruit:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(5)
-            -- Имитация кручения фрукта (если есть механика)
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Tool") and obj.Name:match("Fruit") then
-                    LocalPlayer.Character.Humanoid:EquipTool(obj)
-                    task.wait(0.5)
-                    VirtualUser:ClickButton1(Vector2.new(0, 0))
-                    Exelus:Notify("Random Fruit", "Rolled!", 1)
-                end
-            end
-        end
-    end)
-end
-
-function AutoRandomFruit:Stop() self.Enabled = false end
-
--- ============================================================
---  8. ESP (Игроки, Боссы, Сундуки, Фрукты, Мечи)
--- ============================================================
-local ESP = { Enabled = false, Players = true, Bosses = true, Chests = true, Fruits = true, Swords = true }
-
-function ESP:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.5)
-            for _, v in ipairs(Workspace:GetDescendants()) do
-                if v:IsA("Highlight") then v:Destroy() end
-            end
-            if self.Players then
-                for _, player in ipairs(Players:GetPlayers()) do
-                    if player ~= LocalPlayer and player.Character then
-                        local h = Instance.
-[27.06.2026 17:44] … .: new("Highlight"); h.Parent = player.Character
-                        h.FillColor = Color3.fromRGB(255, 0, 0); h.FillTransparency = 0.4
-                        h.OutlineColor = Color3.fromRGB(255, 255, 255)
-                    end
-                end
-            end
-            if self.Bosses then
-                for _, obj in ipairs(Workspace:GetDescendants()) do
-                    if obj:IsA("Model") and obj:FindFirstChild("HumanoidRootPart") then
-                        local name = obj.Name:lower()
-                        if name:match("boss") or name:match("king") or name:match("admiral") or name:match("dragon") then
-                            local h = Instance.new("Highlight"); h.Parent = obj
-                            h.FillColor = Color3.fromRGB(255, 0, 255); h.FillTransparency = 0.3
-                        end
-                    end
-                end
-            end
-            if self.Chests then
-                for _, obj in ipairs(Workspace:GetDescendants()) do
-                    if obj:IsA("Model") and (obj.Name:match("Chest") or obj.Name:match("Barrel")) then
-                        local h = Instance.new("Highlight"); h.Parent = obj
-                        h.FillColor = Color3.fromRGB(255, 200, 0); h.FillTransparency = 0.3
-                    end
-                end
-            end
-            if self.Fruits then
-                for _, obj in ipairs(Workspace:GetDescendants()) do
-                    if obj:IsA("Model") and obj:FindFirstChild("Handle") then
-                        local h = Instance.new("Highlight"); h.Parent = obj
-                        h.FillColor = Color3.fromRGB(0, 255, 200); h.FillTransparency = 0.3
-                    end
-                end
-            end
-            if self.Swords then
-                for _, obj in ipairs(Workspace:GetDescendants()) do
-                    if obj:IsA("Tool") and obj:IsA("BasePart") then
-                        local h = Instance.new("Highlight"); h.Parent = obj
-                        h.FillColor = Color3.fromRGB(255, 200, 0); h.FillTransparency = 0.3
-                    end
-                end
-            end
-        end
-    end)
-end
-
-function ESP:Stop() self.Enabled = false end
-
--- ============================================================
---  9. TELEPORT (Локации + Игроки)
--- ============================================================
-local Teleport = {}
-
-function Teleport:ToLocation(locationName)
-    local root = Exelus:GetRoot()
-    if not root then return end
-    for _, obj in ipairs(Workspace:GetDescendants()) do
-        if obj:IsA("BasePart") and obj.Name:lower():match(locationName:lower()) then
-            root.CFrame = obj.Position + Vector3.new(0, 3, 0)
-            Exelus:Notify("Teleport", "Moved to " .. locationName, 1)
-            break
-        end
-    end
-end
-
-function Teleport:ToPlayer(playerName)
-    local root = Exelus:GetRoot()
-    if not root then return end
-    for _, player in ipairs(Players:GetPlayers()) do
-        if player.Name:lower():match(playerName:lower()) and player.Character then
-            local target = player.Character:FindFirstChild("HumanoidRootPart")
-            if target then
-                root.CFrame = target.Position + Vector3.new(0, 3, 0)
-                Exelus:Notify("Teleport", "Moved to " .. playerName, 1)
-                break
-            end
-        end
-    end
-end
-
--- ============================================================
---  10. AIMBOT
--- ============================================================
-local Aimbot = { Enabled = false }
-
-function Aimbot:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.05)
-            local root = Exelus:GetRoot()
-            if not root then break end
-            local target = nil
-            local minDist = math.huge
-            for _, player in ipairs(Players:GetPlayers()) do
-                if player ~= LocalPlayer and player.Character then
-                    local tr = player.Character:FindFirstChild("HumanoidRootPart")
-                    if tr then
-[27.06.2026 17:44] … .: local dist = (tr.Position - root.Position).Magnitude
-                        if dist < minDist and dist < 150 then
-                            minDist = dist; target = tr
-                        end
-                    end
-                end
-            end
-            if target then
-                root.CFrame = CFrame.new(root.Position, target.Position)
-                VirtualUser:ClickButton1(Vector2.new(0, 0))
-            end
-        end
-    end)
-end
-
-function Aimbot:Stop() self.Enabled = false end
-
--- ============================================================
---  11. ANTI AFK
--- ============================================================
-local AntiAFK = { Enabled = false }
-
-function AntiAFK:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(60)
+-- Надёжный клик с запасными методами
+local function SecureClick()
+    local success, err = pcall(function()
+        -- Метод 1: VirtualUser
+        if VirtualUser then
             VirtualUser:CaptureController()
             VirtualUser:ClickButton1(Vector2.new(0, 0))
-            local root = Exelus:GetRoot()
-            if root then
-                root.Velocity = Vector3.new(0, 0.1, 0)
-            end
+            return
         end
-    end)
-end
-
-function AntiAFK:Stop() self.Enabled = false end
-
--- ============================================================
---  12. AUTO STATS
--- ============================================================
-local AutoStats = { Enabled = false, Stat = "Melee" }
-
-function AutoStats:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.5)
-            -- Автораспределение статов
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Model") and obj.Name:match("Stat") then
-                    local root = Exelus:GetRoot()
-                    if root then
-                        root.CFrame = obj.Position + Vector3.new(0, 3, 0)
-                        task.wait(0.2)
-                        VirtualUser:ClickButton1(Vector2.new(0, 0))
-                    end
+        -- Метод 2: Mouse
+        local mouse = LocalPlayer:GetMouse()
+        if mouse then
+            mouse.Button1Down()
+            task.wait(0.05)
+            mouse.Button1Up()
+            return
+        end
+        -- Метод 3: FireServer (для некоторых игр)
+        local playerGui = LocalPlayer.PlayerGui
+        if playerGui then
+            for _, v in ipairs(playerGui:GetDescendants()) do
+                if v:IsA("TextButton") and v.Name:match("Attack") then
+                    v:FireServer()
+                    return
                 end
             end
         end
     end)
+    if not success then
+        -- Запасной вариант: просто нажатие клавиши
+        game:GetService("VirtualInputManager"):SendKeyEvent(true, "Q", false, game)
+        task.wait(0.05)
+        game:GetService("VirtualInputManager"):SendKeyEvent(false, "Q", false, game)
+    end
 end
 
-function AutoStats:Stop() self.Enabled = false end
+-- Улучшенный поиск NPC (с кэшированием)
+local NPC_CACHE = {}
+local CACHE_TIME = 0
 
--- ============================================================
---  13. AUTO GET SABER (И ВСЕ МЕЧИ)
--- ============================================================
-local AutoGetSword = { Enabled = false, SelectedSwords = {} }
-
-function AutoGetSword:Start()
-    self.Enabled = true
-    task.spawn(function()
-        while self.Enabled do
-            task.wait(0.5)
-            local root = Exelus:GetRoot()
-            if not root then break end
-            for _, sword in ipairs(self.SelectedSwords) do
-                for _, obj in ipairs(Workspace:GetDescendants()) do
-                    if obj:IsA("Tool") and obj.Name:match(sword) then
-                        root.CFrame = obj.Position + Vector3.new(0, 3, 0)
-                        task.wait(0.3)
-                        VirtualUser:ClickButton1(Vector2.new(0, 0))
-                        Exelus:Notify("Sword", "Collected " .. sword, 1)
-                        break
+local function FindBestNPC()
+    -- Обновляем кэш каждые 2 секунды
+    if tick() - CACHE_TIME > 2 then
+        NPC_CACHE = {}
+        local root = Exelus:GetRoot()
+        if not root then return nil end
+        
+        -- Приоритетные ключевые слова
+        local priorityNames = {"boss", "king", "admiral", "dragon", "dough", "venom"}
+        local normalNames = {"npc", "bandit", "gorilla", "pirate", "marine", "snow", "enemy", "monster"}
+        
+        for _, obj in ipairs(Workspace:GetChildren()) do
+            if obj:IsA("Model") then
+                local hrp = obj:FindFirstChild("HumanoidRootPart") or obj:FindFirstChild("Head")
+                if hrp and obj:FindFirstChild("Humanoid") then
+                    local name = obj.Name:lower()
+                    local isPriority = false
+                    for _, pName in ipairs(priorityNames) do
+                        if name:match(pName) then isPriority = true break end
+                    end
+                    local isNormal = false
+                    for _, nName in ipairs(normalNames) do
+                        if name:match(nName) then isNormal = true break end
+                    end
+                    if isPriority or isNormal then
+                        local dist = (hrp.Position - root.Position).Magnitude
+                        if dist < 2000 then
+                            table.insert(NPC_CACHE, {
+                                Object = obj,
+                                HRP = hrp,
+                                Distance = dist,
+                                IsPriority = isPriority,
+                                Health = obj.Humanoid.Health
+                            })
+                        end
                     end
                 end
             end
         end
+        CACHE_TIME = tick()
+    end
+    
+    -- Сортируем: сначала приоритетные, потом ближайшие
+    table.sort(NPC_CACHE, function(a, b)
+        if a.IsPriority and not b.IsPriority then return true end
+        if not a.IsPriority and b.IsPriority then return false end
+        if a.Health > 0 and b.Health > 0 then
+            return a.Distance < b.Distance
+        end
+        return a.Health > b.Health
     end)
+    
+    for _, data in ipairs(NPC_CACHE) do
+        if data.HRP and data.Object:FindFirstChild("Humanoid") and data.Object.Humanoid.Health > 0 then
+            return data.HRP
+        end
+    end
+    return nil
 end
 
-function AutoGetSword:Stop() self.Enabled = false end
-
 -- ============================================================
---  14. SHOP FUNCTIONS
+--  УЛУЧШЕННЫЙ AUTO FARM
 -- ============================================================
-local ShopFunctions = { Enabled = false }
 
-function ShopFunctions:Start()
+local AutoFarmLevel = { 
+    Enabled = false, 
+    Mode = "Normal",
+    CurrentTarget = nil,
+    AttackCooldown = 0
+}
+[27.06.2026 18:03] … .: function AutoFarmLevel:Start()
     self.Enabled = true
     task.spawn(function()
         while self.Enabled do
-            task.wait(1)
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Model") and (obj.Name:match("Shop") or obj.Name:match("Vendor") or obj.Name:match("Merchant")) then
-                    local root = Exelus:GetRoot()
-                    if root then
-                        root.CFrame = obj.Position + Vector3.new(0, 3, 0)
-                        task.wait(0.5)
-                        VirtualUser:ClickButton1(Vector2.new(0, 0))
-                    end
+            local success = pcall(function()
+                local root = Exelus:GetRoot()
+                if not root then return end
+                
+                -- Авто-лечение (если здоровье < 30%)
+                local humanoid = Exelus:GetHumanoid()
+                if humanoid and humanoid.Health / humanoid.MaxHealth < 0.3 then
+                    self:Heal()
                 end
+                
+                local target = FindBestNPC()
+                if target then
+                    self.CurrentTarget = target
+                    local pos = target.Position
+                    local dist = (pos - root.Position).Magnitude
+                    
+                    -- Движение к цели
+                    if dist > 10 then
+                        root.CFrame = CFrame.new(pos + Vector3.new(0, 3, 0))
+                        task.wait(0.05)
+                    else
+                        -- Атака с учётом кулдауна
+                        if tick() - self.AttackCooldown > 0.2 then
+                            SecureClick()
+                            self.AttackCooldown = tick()
+                            
+                            -- Extreme режим: спам кликов
+                            if self.Mode == "Extreme" then
+                                for i = 1, 3 do
+                                    SecureClick()
+                                    task.wait(0.03)
+                                end
+                            end
+                            
+                            -- Safe режим: меньше кликов
+                            if self.Mode == "Safe" then
+                                task.wait(0.2)
+                            end
+                        end
+                    end
+                else
+                    -- Если нет целей, идём к ближайшей точке респавна
+                    self:GoToSpawn()
+                end
+            end)
+            if not success then
+                task.wait(0.5)
             end
+            task.wait(self.Mode == "Extreme" and 0.05 or 0.1)
         end
     end)
 end
 
-function ShopFunctions:Stop() self.Enabled = false end
-[27.06.2026 17:44] … .: -- ============================================================
---  15. FLY + SPEED
+function AutoFarmLevel:Heal()
+    local humanoid = Exelus:GetHumanoid()
+    if not humanoid then return end
+    
+    -- Поиск еды в инвентаре
+    local backpack = LocalPlayer:FindFirstChild("Backpack")
+    if backpack then
+        for _, item in ipairs(backpack:GetChildren()) do
+            if item:IsA("Tool") and (item.Name:match("Food") or item.Name:match("Heal") or item.Name:match("Fruit")) then
+                humanoid:EquipTool(item)
+                task.wait(0.3)
+                SecureClick()
+                return
+            end
+        end
+    end
+    
+    -- Если еды нет - просто ждём
+    task.wait(2)
+end
+
+function AutoFarmLevel:GoToSpawn()
+    local root = Exelus:GetRoot()
+    if not root then return end
+    
+    -- Поиск точки респавна
+    for _, obj in ipairs(Workspace:GetChildren()) do
+        if obj:IsA("BasePart") and (obj.Name:match("Spawn") or obj.Name:match("Start")) then
+            root.CFrame = obj.Position + Vector3.new(0, 3, 0)
+            return
+        end
+    end
+end
+
+function AutoFarmLevel:Stop() 
+    self.Enabled = false 
+    self.CurrentTarget = nil
+end
+
 -- ============================================================
-local Fly = { Enabled = false, Speed = 50 }
+--  УЛУЧШЕННЫЙ FLY (БЕЗ ANCHORED)
+-- ============================================================
+
+local Fly = { 
+    Enabled = false, 
+    Speed = 50,
+    BodyVelocity = nil,
+    BodyGyro = nil
+}
 
 function Fly:Start()
     self.Enabled = true
     local root = Exelus:GetRoot()
-    if root then root.Anchored = true end
+    if not root then return end
+    
+    -- Создаём BodyVelocity для плавного полёта
+    self.BodyVelocity = Instance.new("BodyVelocity")
+    self.BodyVelocity.MaxForce = Vector3.new(4000, 4000, 4000)
+    self.BodyVelocity.P = 1000
+    self.BodyVelocity.Parent = root
+    
+    self.BodyGyro = Instance.new("BodyGyro")
+    self.BodyGyro.MaxTorque = Vector3.new(4000, 4000, 4000)
+    self.BodyGyro.P = 1000
+    self.BodyGyro.Parent = root
+[27.06.2026 18:03] … .: local uis = game:GetService("UserInputService")
+    
     task.spawn(function()
-        while self.Enabled do
-            task.wait(0.01)
-            local root = Exelus:GetRoot()
-            if not root then break end
-            local dir = Vector3.new(0, 0, 0)
-            if game:GetService("UserInputService"):IsKeyDown(Enum.KeyCode.W) then dir = dir + root.CFrame.LookVector end
-            if game:GetService("UserInputService"):IsKeyDown(Enum.KeyCode.S) then dir = dir - root.CFrame.LookVector end
-            if game:GetService("UserInputService"):IsKeyDown(Enum.KeyCode.A) then dir = dir - root.CFrame.RightVector end
-            if game:GetService("UserInputService"):IsKeyDown(Enum.KeyCode.D) then dir = dir + root.CFrame.RightVector end
-            if game:GetService("UserInputService"):IsKeyDown(Enum.KeyCode.Space) then dir = dir + Vector3.new(0, 1, 0) end
-            if game:GetService("UserInputService"):IsKeyDown(Enum.KeyCode.LeftShift) then dir = dir - Vector3.new(0, 1, 0) end
-            if dir.Magnitude > 0 then
-                root.Position = root.Position + dir.Unit * self.Speed * 0.1
+        while self.Enabled and root and root.Parent do
+            local moveDir = Vector3.new(0, 0, 0)
+            
+            if uis:IsKeyDown(Enum.KeyCode.W) then moveDir = moveDir + root.CFrame.LookVector end
+            if uis:IsKeyDown(Enum.KeyCode.S) then moveDir = moveDir - root.CFrame.LookVector end
+            if uis:IsKeyDown(Enum.KeyCode.A) then moveDir = moveDir - root.CFrame.RightVector end
+            if uis:IsKeyDown(Enum.KeyCode.D) then moveDir = moveDir + root.CFrame.RightVector end
+            if uis:IsKeyDown(Enum.KeyCode.Space) then moveDir = moveDir + Vector3.new(0, 1, 0) end
+            if uis:IsKeyDown(Enum.KeyCode.LeftShift) then moveDir = moveDir - Vector3.new(0, 1, 0) end
+            
+            if moveDir.Magnitude > 0 then
+                self.BodyVelocity.Velocity = moveDir.Unit * self.Speed
+            else
+                self.BodyVelocity.Velocity = Vector3.new(0, 0, 0)
             end
+            
+            -- Сохраняем ориентацию
+            if root then
+                self.BodyGyro.CFrame = root.CFrame
+            end
+            
+            task.wait(0.02)
         end
     end)
 end
 
 function Fly:Stop()
     self.Enabled = false
+    if self.BodyVelocity then self.BodyVelocity:Destroy() end
+    if self.BodyGyro then self.BodyGyro:Destroy() end
     local root = Exelus:GetRoot()
-    if root then root.Anchored = false end
+    if root then
+        root.Velocity = Vector3.new(0, 0, 0)
+    end
 end
 
 -- ============================================================
---  16. ПОСТРОЕНИЕ UI С ВКЛАДКАМИ И ВЫБОРОМ
+--  УЛУЧШЕННЫЙ Aimbot (с учётом дистанции)
 -- ============================================================
-function Exelus:CreateUI()
-    local ScreenGui = Instance.new("ScreenGui")
-    ScreenGui.Name = "ExelusHub"
-    ScreenGui.Parent = LocalPlayer.PlayerGui
-    ScreenGui.ResetOnSpawn = false
+
+local Aimbot = { 
+    Enabled = false,
+    Target = nil
+}
+
+function Aimbot:Start()
+    self.Enabled = true
+    task.spawn(function()
+        while self.Enabled do
+            local success = pcall(function()
+                local root = Exelus:GetRoot()
+                if not root then return end
+                
+                local bestTarget = nil
+                local bestDist = math.huge
+                local bestHealth = 0
+                
+                for _, player in ipairs(Players:GetPlayers()) do
+                    if player ~= LocalPlayer and player.Character then
+                        local hrp = player.Character:FindFirstChild("HumanoidRootPart")
+                        local humanoid = player.Character:FindFirstChild("Humanoid")
+                        if hrp and humanoid and humanoid.Health > 0 then
+                            local dist = (hrp.Position - root.Position).Magnitude
+                            if dist < 200 and dist < bestDist then
+                                -- Приоритет: сначала самые слабые
+                                if humanoid.Health < bestHealth or bestHealth == 0 then
+                                    bestTarget = hrp
+                                    bestDist = dist
+                                    bestHealth = humanoid.Health
+                                end
+                            end
+                        end
+                    end
+                end
+                
+                if bestTarget then
+                    self.Target = bestTarget
+                    -- Плавное наведение
+                    root.CFrame = CFrame.new(root.Position, bestTarget.Position)
+                    -- Атака с интервалом
+                    if tick() - (self.LastAttack or 0) > 0.3 then
+                        SecureClick()
+                        self.LastAttack = tick()
+                    end
+                end
+            end)
+            if not success then
+                task.wait(0.1)
+            end
+            task.wait(0.05)
+        end
+    end)
+end
+
+function Aimbot:Stop() 
+    self.Enabled = false 
+    self.Target = nil
+end
+
+-- ============================================================
+--  АВТО-РЕСПАВН ПРИ ПАДЕНИИ
+-- ============================================================
+
+local AutoRespawn = { Enabled = false }
+
+function AutoRespawn:Start()
+    self.Enabled = true
+    task.spawn(function()
+        while self.
+[27.06.2026 18:03] … .: Enabled do
+            task.wait(1)
+            local root = Exelus:GetRoot()
+            if not root then
+                -- Если нет корня - персонаж мёртв или ещё не загружен
+                local char = LocalPlayer.Character
+                if char and char:FindFirstChild("Humanoid") then
+                    local hum = char.Humanoid
+                    if hum.Health <= 0 then
+                        -- Ждём респавн
+                        hum:BreakJoints()
+                        task.wait(3)
+                        -- Телепорт на спавн
+                        for _, obj in ipairs(Workspace:GetChildren()) do
+                            if obj:IsA("BasePart") and obj.Name:match("Spawn") then
+                                LocalPlayer.Character:SetPrimaryPartCFrame(CFrame.new(obj.Position))
+                                break
+                            end
+                        end
+                    end
+                end
+            end
+        end
+    end)
+end
+
+function AutoRespawn:Stop() self.Enabled = false end
+
+-- ============================================================
+--  ДОБАВЛЯЕМ НОВЫЕ ФУНКЦИИ В UI
+-- ============================================================
+
+-- Добавить в TAB UTILITIES:
+utilTab:AddToggle("Auto Respawn", function(state)
+    if state then AutoRespawn:Start() else AutoRespawn:Stop() end
+end)
+
+utilTab:AddToggle("Auto Heal", function(state)
+    -- Встроено в AutoFarm
+    Exelus:Notify("Auto Heal", state and "Enabled" or "Disabled", 1)
+end)
+
+-- ============================================================
+--  УЛУЧШЕННОЕ ОБНОВЛЕНИЕ UI (плавающие уведомления)
+-- ============================================================
+
+-- В функцию Exelus:Notify добавляем анимацию и авто-скрытие
+function Exelus:Notify(title, text, duration)
+    duration = duration or 3
+    local ScreenGui = LocalPlayer.PlayerGui:FindFirstChild("ExelusHub")
+    if not ScreenGui then return end
     
-    local MainFrame = Instance.new("Frame")
-    MainFrame.Size = UDim2.new(0, 0, 0, 0)
-    MainFrame.Position = UDim2.new(0.5, -450, 0.5, -400)
-    MainFrame.BackgroundColor3 = Color3.fromRGB(15, 15, 25)
-    MainFrame.BackgroundTransparency = 0.95
-    MainFrame.BorderSizePixel = 0
-    MainFrame.ClipsDescendants = true
-    MainFrame.Parent = ScreenGui
-    MainFrame:TweenSize(UDim2.new(0, 900, 0, 800), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.5, true)
+    -- Удаляем старые уведомления
+    for _, child in ipairs(ScreenGui:GetChildren()) do
+        if child:IsA("Frame") and child.Name == "Notification" then
+            child:Destroy()
+        end
+    end
     
-    -- Header
-    local Header = Instance.new("Frame")
-    Header.Size = UDim2.new(1, 0, 0, 50)
-    Header.BackgroundColor3 = Color3.fromRGB(30, 30, 50)
-    Header.BorderSizePixel = 0
-    Header.Parent = MainFrame
+    local Notification = Instance.new("Frame")
+    Notification.Name = "Notification"
+    Notification.Size = UDim2.new(0, 380, 0, 70)
+    Notification.Position = UDim2.new(0.5, -190, 0, -80)
+    Notification.BackgroundColor3 = Color3.fromRGB(15, 15, 30)
+    Notification.BackgroundTransparency = 0.85
+    Notification.BorderSizePixel = 1
+    Notification.BorderColor3 = Color3.fromRGB(255, 200, 50)
+    Notification.ClipsDescendants = true
+    Notification.Parent = ScreenGui
+    
+    -- Добавляем тень
+    local Shadow = Instance.new("ImageLabel")
+    Shadow.Size = UDim2.new(1, 10, 1, 10)
+    Shadow.Position = UDim2.new(0, -5, 0, -5)
+    Shadow.Image = "rbxassetid://1316047210"
+    Shadow.ImageColor3 = Color3.fromRGB(0, 0, 0)
+    Shadow.ImageTransparency = 0.7
+    Shadow.BackgroundTransparency = 1
+    Shadow.Parent = Notification
     
     local Title = Instance.new("TextLabel")
-    Title.Size = UDim2.new(0.6, 0, 1, 0)
-    Title.Position = UDim2.new(0, 15, 0, 0)
-    Title.Text = "EXELUS HUB v6.0 ULTIMATE"
+    Title.Size = UDim2.new(1, 0, 0, 30)
+    Title.Text = "⚡ " .. title
     Title.TextColor3 = Color3.fromRGB(255, 200, 50)
     Title.BackgroundTransparency = 1
     Title.Font = Enum.Font.GothamBold
-    Title.TextSize = 22
-    Title.TextXAlignment = Enum.TextXAlignment.Left
-    Title.Parent = Header
+    Title.TextSize = 16
+    Title.Parent = Notification
     
-    local CloseBtn = Instance.new("TextButton")
-    CloseBtn.Size = UDim2.new(0, 30, 0, 30)
-    CloseBtn.Position = UDim2.new(1, -40, 0, 10)
-    CloseBtn.Text = "✕"
-    CloseBtn.TextColor3 = Color3.fromRGB(255, 255, 255)
-    CloseBtn.BackgroundColor3 = Color3.fromRGB(60, 60, 80)
-    CloseBtn.Font = Enum.Font.GothamBold
-    CloseBtn.TextSize = 18
-    CloseBtn.BorderSizePixel = 0
-    CloseBtn.Parent = Header
-    CloseBtn.MouseButton1Click:Connect(function()
-        MainFrame:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.3, true)
-        task.wait(0.3)
-        ScreenGui:Destroy()
-    end)
+    local Text = Instance.new("TextLabel")
+    Text.Size = UDim2.new(1, -10, 0, 35)
+    Text.Position = UDim2.new(0, 5, 0, 30)
+    Text.Text = text
+    Text.TextColor3 = Color3.fromRGB(220, 220, 220)
+    Text.BackgroundTransparency = 1
+    Text.Font = Enum.Font.Gotham
+    Text.TextSize = 13
+    Text.TextWrapped = true
+    Text.TextXAlignment = Enum.TextXAlignment.Left
+    Text.Parent = Notification
     
-    -- Tabs
-    local TabContainer = Instance.new("ScrollingFrame")
-    TabContainer.Size = UDim2.new(0, 180, 1, -50)
-    TabContainer.Position = UDim2.new(0, 0, 0, 50)
-    TabContainer.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
-    TabContainer.BorderSizePixel = 0
-    TabContainer.ScrollBarThickness = 0
-    TabContainer.Parent = MainFrame
+    -- Анимированный вход
+    Notification:TweenPosition(UDim2.new(0.5, -190, 0, 15), Enum.EasingDirection.Out, Enum.EasingStyle.Back, 0.4, true)
     
-    local ContentContainer = Instance.new("Frame")
-    ContentContainer.Size = UDim2.
-[27.06.2026 17:44] … .: new(1, -180, 1, -50)
-    ContentContainer.Position = UDim2.new(0, 180, 0, 50)
-    ContentContainer.BackgroundColor3 = Color3.fromRGB(18, 18, 30)
-    ContentContainer.BorderSizePixel = 0
-    ContentContainer.Parent = MainFrame
-    
-    local tabs = {}
-    local currentTab = nil
-    
-    function AddTab(name, icon)
-        local btn = Instance.new("TextButton")
-        btn.Size = UDim2.new(1, 0, 0, 40)
-        btn.Position = UDim2.new(0, 0, 0, #tabs * 42 + 10)
-        btn.Text = icon .. " " .. name
-        btn.TextColor3 = Color3.fromRGB(200, 200, 200)
-        btn.BackgroundColor3 = Color3.fromRGB(35, 35, 55)
-        btn.Font = Enum.Font.Gotham
-        btn.TextSize = 14
-        btn.TextXAlignment = Enum.TextXAlignment.Left
-        btn.TextYAlignment = Enum.TextYAlignment.Center
-        btn.Padding = UDim2.new(0, 10, 0, 0)
-        btn.BorderSizePixel = 0
-        btn.Parent = TabContainer
-        
-        local content = Instance.new("ScrollingFrame")
-        content.Size = UDim2.new(1, 0, 1, 0)
-        content.BackgroundTransparency = 1
-        content.BorderSizePixel = 0
-        content.ScrollBarThickness = 6
-        content.ScrollBarColor = Color3.fromRGB(50, 50, 70)
-        content.CanvasSize = UDim2.new(0, 0, 0, 10)
-        content.Visible = (#tabs == 0)
-        content.Parent = ContentContainer
-        
-        local elements = {}
-        local elementsHeight = 10
-        local selector = nil
-        
-        -- Создание переключателя
-        function content:AddToggle(text, callback)
-            local frame = Instance.new("Frame")
-            frame.Size = UDim2.new(0.45, 0, 0, 35)
-            frame.Position = UDim2.new(0.02, 0, 0, elementsHeight + 10)
-            frame.BackgroundTransparency = 1
-            frame.Parent = content
-            table.insert(elements, frame)
-            elementsHeight = elementsHeight + 40
-            
-            local label = Instance.new("TextLabel")
-            label.Size = UDim2.new(0.7, 0, 1, 0)
-            label.Text = text
-            label.TextColor3 = Color3.fromRGB(255, 255, 255)
-            label.BackgroundTransparency = 1
-            label.Font = Enum.Font.Gotham
-            label.TextSize = 14
-            label.TextXAlignment = Enum.TextXAlignment.Left
-            label.Parent = frame
-            
-            local toggle = Instance.new("TextButton")
-            toggle.Size = UDim2.new(0, 40, 0, 25)
-            toggle.Position = UDim2.new(0.8, 0, 0.15, 0)
-            toggle.Text = "OFF"
-            toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-            toggle.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
-            toggle.Font = Enum.Font.GothamBold
-            toggle.TextSize = 12
-            toggle.BorderSizePixel = 0
-            toggle.Parent = frame
-            
-            local state = false
-            toggle.MouseButton1Click:Connect(function()
-                state = not state
-                toggle.Text = state and "ON" or "OFF"
-                toggle.BackgroundColor3 = state and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(50, 50, 70)
-                if callback then callback(state) end
-            end)
-            return toggle
-        end
-        
-        -- Создание слайдера
-        function content:AddSlider(text, min, max, default, callback)
-            local frame = Instance.new("Frame")
-            frame.Size = UDim2.new(0.45, 0, 0, 50)
-            frame.Position = UDim2.new(0.02, 0, 0, elementsHeight + 10)
-            frame.BackgroundTransparency = 1
-            frame.Parent = content
-            table.insert(elements, frame)
-            elementsHeight = elementsHeight + 55
-            
-            local label = Instance.new("TextLabel")
-            label.Size = UDim2.new(0.6, 0, 0.5, 0)
-            label.Text = text
-            label.TextColor3 = Color3.fromRGB(255, 255, 255)
-            label.BackgroundTransparency = 1
-            label.Font = Enum.Font.Gotham
-            label.TextSize = 14
-            label.TextXAlignment = Enum.TextXAlignment.Left
-            label.Parent = frame
-            
-            local valueLabel = Instance.
-[27.06.2026 17:44] … .: new("TextLabel")
-            valueLabel.Size = UDim2.new(0.3, 0, 0.5, 0)
-            valueLabel.Position = UDim2.new(0.7, 0, 0, 0)
-            valueLabel.Text = tostring(default or 0)
-            valueLabel.TextColor3 = Color3.fromRGB(0, 200, 255)
-            valueLabel.BackgroundTransparency = 1
-            valueLabel.Font = Enum.Font.GothamBold
-            valueLabel.TextSize = 14
-            valueLabel.Parent = frame
-            
-            local slider = Instance.new("Frame")
-            slider.Size = UDim2.new(0.9, 0, 0.3, 0)
-            slider.Position = UDim2.new(0, 0, 0.6, 0)
-            slider.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
-            slider.BorderSizePixel = 0
-            slider.Parent = frame
-            
-            local fill = Instance.new("Frame")
-            fill.Size = UDim2.new((default or 0) / max, 0, 1, 0)
-            fill.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-            fill.BorderSizePixel = 0
-            fill.Parent = slider
-            
-            local value = default or 0
-            local dragging = false
-            
-            slider.InputBegan:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = true end
-            end)
-            slider.InputEnded:Connect(function(input)
-                if input.UserInputType == Enum.UserInputType.MouseButton1 then dragging = false end
-            end)
-            
-            RunService.RenderStepped:Connect(function()
-                if dragging then
-                    local mousePos = LocalPlayer:GetMouse().X
-                    local sliderPos = slider.AbsolutePosition.X
-                    local sliderWidth = slider.AbsoluteSize.X
-                    local newValue = math.clamp((mousePos - sliderPos) / sliderWidth, 0, 1)
-                    value = math.floor(min + (max - min) * newValue)
-                    fill.Size = UDim2.new(newValue, 0, 1, 0)
-                    valueLabel.Text = tostring(value)
-                    if callback then callback(value) end
-                end
-            end)
-            return slider
-        end
-        
-        -- Создание кнопки
-        function content:AddButton(text, callback)
-            local btn = Instance.new("TextButton")
-            btn.Size = UDim2.new(0.28, 0, 0, 35)
-            btn.Position = UDim2.new(0.02, 0, 0, elementsHeight + 10)
-            btn.Text = text
-            btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-            btn.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
-            btn.Font = Enum.Font.GothamBold
-            btn.TextSize = 13
-            btn.BorderSizePixel = 0
-            btn.Parent = content
-            table.insert(elements, btn)
-            elementsHeight = elementsHeight + 40
-            btn.MouseButton1Click:Connect(function()
-                if callback then callback() end
-            end)
-            return btn
-        end
-        
-        -- Создание дропдауна
-        function content:AddDropdown(text, values, callback)
-            local frame = Instance.new("Frame")
-            frame.Size = UDim2.new(0.35, 0, 0, 40)
-            frame.Position = UDim2.new(0.02, 0, 0, elementsHeight + 10)
-            frame.BackgroundTransparency = 1
-            frame.Parent = content
-            table.insert(elements, frame)
-            elementsHeight = elementsHeight + 45
-            
-            local label = Instance.new("TextLabel")
-            label.Size = UDim2.new(0.4, 0, 1, 0)
-            label.Text = text
-            label.TextColor3 = Color3.fromRGB(255, 255, 255)
-            label.BackgroundTransparency = 1
-            label.Font = Enum.Font.Gotham
-            label.TextSize = 14
-            label.TextXAlignment = Enum.TextXAlignment.Left
-            label.Parent = frame
-            
-            local dropdown = Instance.new("TextButton")
-            dropdown.Size = UDim2.new(0.55, 0, 0.8, 0)
-            dropdown.Position = UDim2.new(0.45, 0, 0.1, 0)
-            dropdown.Text = values and values[1] or ""
-            dropdown.TextColor3 = Color3.fromRGB(255, 255, 255)
-[27.06.2026 17:44] … .: dropdown.BackgroundColor3 = Color3.fromRGB(40, 40, 60)
-            dropdown.Font = Enum.Font.Gotham
-            dropdown.TextSize = 13
-            dropdown.BorderSizePixel = 0
-            dropdown.Parent = frame
-            
-            local isOpen = false
-            local listFrame
-            
-            dropdown.MouseButton1Click:Connect(function()
-                isOpen = not isOpen
-                if isOpen then
-                    if listFrame then listFrame:Destroy() end
-                    listFrame = Instance.new("Frame")
-                    listFrame.Size = UDim2.new(0.55, 0, 0, #values * 25 + 5)
-                    listFrame.Position = UDim2.new(0.45, 0, 0.9, 0)
-                    listFrame.BackgroundColor3 = Color3.fromRGB(30, 30, 50)
-                    listFrame.BorderSizePixel = 0
-                    listFrame.Parent = frame
-                    for i, val in ipairs(values) do
-                        local opt = Instance.new("TextButton")
-                        opt.Size = UDim2.new(1, 0, 0, 25)
-                        opt.Position = UDim2.new(0, 0, 0, (i-1) * 25)
-                        opt.Text = val
-                        opt.TextColor3 = Color3.fromRGB(200, 200, 200)
-                        opt.BackgroundColor3 = Color3.fromRGB(35, 35, 55)
-                        opt.Font = Enum.Font.Gotham
-                        opt.TextSize = 13
-                        opt.BorderSizePixel = 0
-                        opt.Parent = listFrame
-                        opt.MouseButton1Click:Connect(function()
-                            dropdown.Text = val
-                            if callback then callback(val) end
-                            isOpen = false
-                            listFrame:Destroy()
-                        end)
-                    end
-                else
-                    if listFrame then listFrame:Destroy() end
-                end
-            end)
-            return dropdown
-        end
-        
-        -- Создание селектора предметов
-        function content:AddSelector(category, items, callback)
-            local frame = Instance.new("Frame")
-            frame.Size = UDim2.new(0.9, 0, 0, 200)
-            frame.Position = UDim2.new(0.05, 0, 0, elementsHeight + 10)
-            frame.BackgroundColor3 = Color3.fromRGB(25, 25, 40)
-            frame.BorderSizePixel = 0
-            frame.ClipsDescendants = true
-            frame.Parent = content
-            table.insert(elements, frame)
-            elementsHeight = elementsHeight + 210
-            
-            local label = Instance.new("TextLabel")
-            label.Size = UDim2.new(1, 0, 0, 25)
-            label.Text = "Select " .. category
-            label.TextColor3 = Color3.fromRGB(255, 200, 50)
-            label.BackgroundTransparency = 1
-            label.Font = Enum.Font.GothamBold
-            label.TextSize = 14
-            label.Parent = frame
-            
-            local scroll = Instance.new("ScrollingFrame")
-            scroll.Size = UDim2.new(1, 0, 1, -30)
-            scroll.Position = UDim2.new(0, 0, 0, 25)
-            scroll.BackgroundTransparency = 1
-            scroll.BorderSizePixel = 0
-            scroll.ScrollBarThickness = 4
-            scroll.ScrollBarColor = Color3.fromRGB(50, 50, 70)
-            scroll.CanvasSize = UDim2.new(0, 0, 0, #items * 30 + 10)
-            scroll.Parent = frame
-            
-            local selected = {}
-            local toggles = {}
-            
-            for i, item in ipairs(items) do
-                local row = Instance.new("Frame")
-                row.Size = UDim2.new(1, 0, 0, 28)
-                row.Position = UDim2.new(0, 0, 0, (i-1) * 30)
-                row.BackgroundColor3 = (i % 2 == 0) and Color3.fromRGB(20, 20, 35) or Color3.fromRGB(25, 25, 45)
-                row.BorderSizePixel = 0
-                row.Parent = scroll
-                
-                local label2 = Instance.new("TextLabel")
-                label2.Size = UDim2.new(0.7, 0, 1, 0)
-                label2.Position = UDim2.new(0, 10, 0, 0)
-                label2.Text = item
-                label2.
-[27.06.2026 17:44] … .: TextColor3 = Color3.fromRGB(220, 220, 220)
-                label2.BackgroundTransparency = 1
-                label2.Font = Enum.Font.Gotham
-                label2.TextSize = 13
-                label2.TextXAlignment = Enum.TextXAlignment.Left
-                label2.Parent = row
-                
-                local toggle = Instance.new("TextButton")
-                toggle.Size = UDim2.new(0, 35, 0, 22)
-                toggle.Position = UDim2.new(0.85, 0, 0.1, 0)
-                toggle.Text = "OFF"
-                toggle.TextColor3 = Color3.fromRGB(255, 255, 255)
-                toggle.BackgroundColor3 = Color3.fromRGB(50, 50, 70)
-                toggle.Font = Enum.Font.GothamBold
-                toggle.TextSize = 10
-                toggle.BorderSizePixel = 0
-                toggle.Parent = row
-                
-                local state = false
-                toggles[item] = toggle
-                
-                toggle.MouseButton1Click:Connect(function()
-                    state = not state
-                    toggle.Text = state and "ON" or "OFF"
-                    toggle.BackgroundColor3 = state and Color3.fromRGB(0, 200, 0) or Color3.fromRGB(50, 50, 70)
-                    if state then
-                        table.insert(selected, item)
-                    else
-                        for j, v in ipairs(selected) do
-                            if v == item then table.remove(selected, j) break end
-                        end
-                    end
-                    if callback then callback(selected) end
-                end)
-            end
-            
-            selector = {
-                GetSelected = function() return selected end,
-                SelectAll = function()
-                    for item, btn in pairs(toggles) do
-                        if btn.Text == "OFF" then btn.MouseButton1Click() end
-                    end
-                end,
-                DeselectAll = function()
-                    for item, btn in pairs(toggles) do
-                        if btn.Text == "ON" then btn.MouseButton1Click() end
-                    end
-                end
-            }
-            
-            return selector
-        end
-        
-        -- Обновление Canvas
-        local function updateCanvas()
-            local totalHeight = 10
-            for _, element in ipairs(elements) do
-                totalHeight = totalHeight + element.Size.Y.Offset + 5
-            end
-            content.CanvasSize = UDim2.new(0, 0, 0, math.max(totalHeight + 20, 700))
-        end
-        
-        content.ChildAdded:Connect(function()
-            task.wait(0.05)
-            updateCanvas()
-        end)
-        
-        btn.MouseButton1Click:Connect(function()
-            for _, child in pairs(ContentContainer:GetChildren()) do
-                if child:IsA("ScrollingFrame") then child.Visible = false end
-            end
-            content.Visible = true
-            for _, b in pairs(TabContainer:GetChildren()) do
-                if b:IsA("TextButton") then
-                    b.BackgroundColor3 = Color3.fromRGB(35, 35, 55)
-                    b.TextColor3 = Color3.fromRGB(200, 200, 200)
-                end
-            end
-            btn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-            btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        end)
-        
-        if #tabs == 0 then
-            btn.BackgroundColor3 = Color3.fromRGB(0, 150, 255)
-            btn.TextColor3 = Color3.fromRGB(255, 255, 255)
-        end
-        
-        table.insert(tabs, {btn = btn, content = content, selector = selector})
-        return content
-    end
-    
-    -- ============================================================
-    --  ПОСТРОЕНИЕ ВКЛАДОК
-    -- ============================================================
-    
-    -- TAB 1: AUTO FARM
-    local farmTab = AddTab("AUTO FARM", "⚔️")
-    farmTab:AddToggle("Auto Farm Level", function(state)
-        if state then AutoFarmLevel:Start() else AutoFarmLevel:Stop() end
-    end)
-    farmTab:AddDropdown("Farm Mode", {"Normal", "Safe", "Extreme"}, function(value)
-        AutoFarmLevel.
-[27.06.2026 17:44] … .: Mode = value
-    end)
-    farmTab:AddToggle("Auto Farm Boss", function(state)
-        if state then AutoFarmBoss:Start() else AutoFarmBoss:Stop() end
-    end)
-    local bossSelector = farmTab:AddSelector("Bosses", {
-        "Dough King", "Ice Admiral", "Dragon", "Venom", "Gravity",
-        "Flame", "Magma", "Light", "Shadow", "Dark", "Spirit"
-    }, function(selected)
-        AutoFarmBoss.SelectedBosses = selected
-    end)
-    farmTab:AddToggle("Auto Farm Chest", function(state)
-        if state then AutoFarmChest:Start() else AutoFarmChest:Stop() end
-    end)
-    farmTab:AddToggle("Auto Raid", function(state)
-        if state then AutoRaid:Start() else AutoRaid:Stop() end
-    end)
-    farmTab:AddDropdown("Raid Mode", {"Normal", "Fast", "Solo"}, function(value)
-        AutoRaid.Mode = value
-    end)
-    
-    -- TAB 2: FRUITS
-    local fruitTab = AddTab("🍎 FRUITS", "🍎")
-    fruitTab:AddToggle("Auto Store Fruits", function(state)
-        if state then AutoStoreFruits:Start() else AutoStoreFruits:Stop() end
-    end)
-    fruitTab:AddToggle("Teleport to Fruits", function(state)
-        if state then TeleportToFruits:Start() else TeleportToFruits:Stop() end
-    end)
-    fruitTab:AddToggle("Auto Random Fruit", function(state)
-        if state then AutoRandomFruit:Start() else AutoRandomFruit:Stop() end
-    end)
-    fruitTab:AddButton("Teleport to All Fruits", function()
-        local root = Exelus:GetRoot()
-        if not root then return end
-        for _, obj in ipairs(Workspace:GetDescendants()) do
-            if obj:IsA("Model") and obj:FindFirstChild("Handle") then
-                local name = obj.Name:lower()
-                if name:match("flame") or name:match("ice") or name:match("magma") or 
-                   name:match("dragon") or name:match("dough") or name:match("venom") then
-                    root.CFrame = obj.Handle.Position + Vector3.new(0, 3, 0)
-                    task.wait(0.2)
-                end
-            end
-        end
-        Exelus:Notify("Fruits", "Teleported to all fruits!", 2)
-    end)
-    
-    -- TAB 3: ESP & NAVIGATION
-    local espTab = AddTab("🗺️ ESP & NAV", "🗺️")
-    espTab:AddToggle("Enable ESP", function(state)
-        if state then ESP:Start() else ESP:Stop() end
-    end)
-    espTab:AddToggle("ESP Players", function(state) ESP.Players = state end)
-    espTab:AddToggle("ESP Bosses", function(state) ESP.Bosses = state end)
-    espTab:AddToggle("ESP Chests", function(state) ESP.Chests = state end)
-    espTab:AddToggle("ESP Fruits", function(state) ESP.Fruits = state end)
-    espTab:AddToggle("ESP Swords", function(state) ESP.Swords = state end)
-    espTab:AddToggle("Aimbot", function(state)
-        if state then Aimbot:Start() else Aimbot:Stop() end
-    end)
-    
-    -- TAB 4: TELEPORT
-    local teleTab = AddTab("📍 TELEPORT", "📍")
-    local locations = {"Mansion", "Kingdom", "Cafe", "Snow Mountain", "Sea", "Dungeon", "Island", "Castle", "Jungle", "Volcano"}
-    for _, loc in ipairs(locations) do
-        teleTab:AddButton("TP to " .. loc, function()
-            Teleport:ToLocation(loc)
-        end)
-    end
-    teleTab:AddTextBox("TP to Player", "Enter player name", function(value)
-        if value ~= "" then Teleport:ToPlayer(value) end
-    end)
-    
-    -- TAB 5: UTILITIES
-    local utilTab = AddTab("⚙️ UTILITIES", "⚙️")
-    utilTab:AddToggle("Anti AFK", function(state)
-        if state then AntiAFK:Start() else AntiAFK:Stop() end
-    end)
-    utilTab:AddToggle("Auto Stats", function(state)
-        if state then AutoStats:Start() else AutoStats:Stop() end
-    end)
-    utilTab:AddDropdown("Stat to Upgrade", {"Melee", "Defense", "Sword", "Gun", "Fruit"}, function(value)
-        AutoStats.Stat = value
-    end)
-    utilTab:AddToggle("Shop Functions", function(state)
-        if state then ShopFunctions:Start() else ShopFunctions:Stop() end
-    end)
-    utilTab:AddToggle("Fly (Noclip)", function(state)
-        if state then Fly:Start() else Fly:Stop() end
-    end)
-    utilTab:AddSlider("Fly Speed", 10, 200, 50, function(value)
-        Fly.Speed = value
-    end)
-[27.06.2026 17:44] … .: utilTab:AddSlider("Walk Speed", 16, 250, 16, function(value)
-        local humanoid = Exelus:GetHumanoid()
-        if humanoid then humanoid.WalkSpeed = value end
-    end)
-    utilTab:AddSlider("Jump Power", 50, 500, 50, function(value)
-        local humanoid = Exelus:GetHumanoid()
-        if humanoid then humanoid.JumpPower = value end
-    end)
-    
-    -- TAB 6: SWORDS
-    local swordTab = AddTab("🗡️ SWORDS", "🗡️")
-    swordTab:AddToggle("Auto Get Swords", function(state)
-        if state then AutoGetSword:Start() else AutoGetSword:Stop() end
-    end)
-    local swordSelector = swordTab:AddSelector("Swords", {
-        "Katana", "Dual Katana", "Triple Katana", "Shark Saw", "Dragon Trident",
-        "Soul Cane", "Rengoku", "Dark Dagger", "Saber", "Shusui",
-        "Yama", "Tushita", "Koko", "Canvander", "Gravity Cane",
-        "Pole V2", "Spikey Trident", "Twin Hooks", "Pipe", "Slingshot"
-    }, function(selected)
-        AutoGetSword.SelectedSwords = selected
-    end)
-    swordTab:AddButton("Get All Swords", function()
-        local root = Exelus:GetRoot()
-        if not root then return end
-        local swords = {"Katana", "Saber", "Shusui", "Rengoku", "Yama", "Tushita"}
-        for _, sword in ipairs(swords) do
-            for _, obj in ipairs(Workspace:GetDescendants()) do
-                if obj:IsA("Tool") and obj.Name:match(sword) then
-                    root.CFrame = obj.Position + Vector3.new(0, 3, 0)
-                    task.wait(0.3)
-                    VirtualUser:ClickButton1(Vector2.new(0, 0))
-                    Exelus:Notify("Sword", "Collected " .. sword, 1)
-                    break
-                end
-            end
-        end
-    end)
-    
-    -- TAB 7: SETTINGS
-    local settingsTab = AddTab("⚙️ SETTINGS", "⚙️")
-    settingsTab:AddToggle("Auto Rejoin on Death", function(state)
-        if state then
-            LocalPlayer.CharacterAdded:Connect(function()
-                task.wait(2)
-                TeleportService:Teleport(game.PlaceId)
-            end)
-            Exelus:Notify("Auto Rejoin", "Enabled", 1)
-        end
-    end)
-    settingsTab:AddToggle("Hide UI on Battle", function(state)
-        if state then MainFrame.Visible = false else MainFrame.Visible = true end
-    end)
-    settingsTab:AddButton("Destroy Hub", function()
-        MainFrame:TweenSize(UDim2.new(0, 0, 0, 0), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.3, true)
-        task.wait(0.3)
-        ScreenGui:Destroy()
-    end)
-    settingsTab:AddButton("Reset All Features", function()
-        AutoFarmLevel:Stop()
-        AutoFarmBoss:Stop()
-        AutoFarmChest:Stop()
-        AutoRaid:Stop()
-        AutoStoreFruits:Stop()
-        TeleportToFruits:Stop()
-        AutoRandomFruit:Stop()
-        ESP:Stop()
-        Aimbot:Stop()
-        AntiAFK:Stop()
-        AutoStats:Stop()
-        AutoGetSword:Stop()
-        ShopFunctions:Stop()
-        Fly:Stop()
-        Exelus:Notify("Reset", "All features stopped", 2)
-    end)
-    settingsTab:AddButton("Credits", function()
-        Exelus:Notify("EXELUS HUB", "v6.0 ULTIMATE - All features included", 4)
-    end)
+    task.wait(duration)
+    Notification:TweenPosition(UDim2.new(0.5, -190, 0, -80), Enum.EasingDirection.Out, Enum.EasingStyle.Quart, 0.3, true)
+    task.wait(0.3)
+    Notification:Destroy()
 end
 
--- ============================================================
---  ЗАПУСК
--- ============================================================
-if not game:IsLoaded() then game.Loaded:Wait() end
-
-if LocalPlayer.PlayerGui:FindFirstChild("ExelusHub") then
-    LocalPlayer.PlayerGui:FindFirstChild("ExelusHub"):Destroy()
-end
-
-Exelus:CreateUI()
-Exelus:Notify("EXELUS HUB ULTIMATE", "v6.0 loaded - Full automation!", 4)
-
-print("🚀 EXELUS HUB ULTIMATE v6.0 LOADED")
-print("📝 All features: Auto Farm, Bosses, Chests, Raid, Fruits, ESP, Teleport, Swords, Utilities")
-print("⚡ Works with Xeno, Delta, Synapse, Krnl")
-
--- Команды
-LocalPlayer.Chatted:Connect(function(msg)
-    local cmd = msg:lower()
-    if cmd == "/farm" then
-        if AutoFarmLevel.Enabled then AutoFarmLevel:Stop() else AutoFarmLevel:Start() end
-        Exelus:Notify("Farm", AutoFarmLevel.Enabled and "Started" or "Stopped", 1)
-    elseif cmd == "/boss" then
-        if AutoFarmBoss.
-[27.06.2026 17:44] … .: Enabled then AutoFarmBoss:Stop() else AutoFarmBoss:Start() end
-        Exelus:Notify("Boss Farm", AutoFarmBoss.Enabled and "Started" or "Stopped", 1)
-    elseif cmd == "/fruit" then
-        if AutoStoreFruits.Enabled then AutoStoreFruits:Stop() else AutoStoreFruits:Start() end
-        Exelus:Notify("Fruit Farm", AutoStoreFruits.Enabled and "Started" or "Stopped", 1)
-    elseif cmd == "/esp" then
-        if ESP.Enabled then ESP:Stop() else ESP:Start() end
-        Exelus:Notify("ESP", ESP.Enabled and "Enabled" or "Disabled", 1)
-    elseif cmd == "/fly" then
-        if Fly.Enabled then Fly:Stop() else Fly:Start() end
-        Exelus:Notify("Fly", Fly.Enabled and "Started" or "Stopped", 1)
-    elseif cmd == "/reset" then
-        AutoFarmLevel:Stop(); AutoFarmBoss:Stop(); AutoFarmChest:Stop()
-        AutoRaid:Stop(); AutoStoreFruits:Stop(); TeleportToFruits:Stop()
-        AutoRandomFruit:Stop(); ESP:Stop(); Aimbot:Stop()
-        AntiAFK:Stop(); AutoStats:Stop(); AutoGetSword:Stop()
-        ShopFunctions:Stop(); Fly:Stop()
-        Exelus:Notify("Reset", "All features stopped", 2)
-    elseif cmd == "/help" then
-        Exelus:Notify("Commands", "/farm, /boss, /fruit, /esp, /fly, /reset, /help", 3)
-    end
-end)
+print("✅ EXELUS HUB ULTIMATE v6.
